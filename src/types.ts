@@ -412,18 +412,69 @@ export interface GuiaInput {
     pesoBrutoTotal: number;
     pesoUnidadMedida: "KGM" | "TNE";
     numeroBultos: number;
+    /**
+     * Indicadores del traslado (SUNAT). Completos ("SUNAT_Envio_IndicadorTrasladoTotal"), cortos
+     * ("TrasladoTotal", "PagadorFlete_Remitente") o simples ("traslado_total", "remitente",
+     * "subcontratador"). Un valor que no existe responde 422. Un solo pagador del flete.
+     */
+    indicadores?: GuiaIndicador[];
+    /** Un solo indicador (campo anterior; usa `indicadores`). */
     indicadorDeEnvio?: string;
     /** Obligatoria con transporte público. */
     fechaEntregaBienes?: string;
   };
-  datosTransportista?: Record<string, unknown>;
-  datosVehiculo?: Record<string, unknown>;
+  /** Remitente con transporte público: la empresa de transporte. Transportista (31): su registro MTC. */
+  datosTransportista?: {
+    tipoDocumento?: "6";
+    numeroDocumento?: string;
+    denominacion?: string;
+    /** Registro MTC: hasta 20 letras y números, sin guiones (SUNAT 4392). */
+    numeroMTC?: string;
+    /** Remitente con transporte privado: placa del vehículo. */
+    numeroPlaca?: string;
+  };
+  /** Guía transportista (31). */
+  datosVehiculo?: {
+    numeroPlaca: string;
+    /** TUC o certificado de habilitación vehicular: 10 a 15 letras y números. */
+    numeroTUC?: string;
+  };
   datosChofer?: Record<string, unknown> | Record<string, unknown>[];
   puntoPartida: PuntoInput;
   puntoLlegada: PuntoInput;
+  /**
+   * Bienes trasladados. En la transportista (31) puede ir vacío (`[]`) si el detalle ya está en un
+   * documento relacionado: una guía 09 electrónica, o factura/boleta/DAM con traslado total
+   * (SUNAT 4434). En ese caso el XML va sin cantidades.
+   */
   items: GuiaItemInput[];
-  documentosRelacionados?: { tipoDocumento: "01" | "03" | "09" | "31"; numeroDocumento: string }[];
+  documentosRelacionados?: {
+    /** 01 factura · 03 boleta · 04 liquidación · 09/31 guías · 50 DAM · 52 DS. */
+    tipoDocumento: "01" | "03" | "04" | "09" | "31" | "50" | "52";
+    numeroDocumento: string;
+    /** Quien emitió el documento. En una 09 relacionada es el remitente (si se omite, se usa ese). */
+    rucEmisor?: string;
+  }[];
 }
+
+/** Indicadores del traslado; ver `GuiaInput.datosTraslado.indicadores`. */
+export type GuiaIndicador =
+  | "remitente"
+  | "subcontratador"
+  | "traslado_total"
+  | "PagadorFlete_Remitente"
+  | "PagadorFlete_Subcontratador"
+  | "TrasladoTotal"
+  | "TrasladoTotalDAMoDS"
+  | "TrasladoVehiculoM1L"
+  | "RetornoVehiculoEnvaseVacio"
+  | "RetornoVehiculoVacio"
+  | "TransbordoProgramado"
+  | "VehiculoConductoresTransp"
+  | "TrasporteSubcontratado"
+  | "TrasladoContenedor"
+  | "TrasladoContenedorManifiestoCarga"
+  | (string & {});
 
 export interface GuiaResumen {
   id: string | null;
