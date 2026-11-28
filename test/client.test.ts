@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FacturaloClient, FacturaloCuentaClient } from "../src/client.js";
 import {
+  FacturaloApiError,
   FacturaloAuthenticationError,
   FacturaloConnectionError,
   FacturaloNotFoundError,
   FacturaloPermissionError,
   FacturaloValidationError,
 } from "../src/errors.js";
-import type { DocumentoInput } from "../src/types.js";
+import type { DocumentoInput, GuiaInput } from "../src/types.js";
 
 const TOKEN = "sk_test_abc123";
 const BASE = "https://example.test/api/v3";
@@ -27,6 +28,21 @@ const factura: DocumentoInput = {
   formaPago: "CONTADO",
   cliente: { tipoDocumento: "6", numeroDocumento: "20000000001", denominacion: "EMPRESA S.A.C.", direccion: "AV. LIMA 123" },
   items: [{ unidadMedida: "NIU", descripcion: "SERVICIO", cantidad: 1, precioUnitario: 118, tipoIgv: "10" }],
+};
+
+const guiaRemitente: GuiaInput = {
+  serie: "T001",
+  correlativo: "1",
+  fechaEmision: "2026-11-28",
+  tipoTransporte: "02",
+  motivoTraslado: "02",
+  cliente: { tipoDocumento: "6", numeroDocumento: "20000000001", denominacion: "EMPRESA S.A.C." },
+  proveedor: { tipoDocumento: "6", numeroDocumento: "20512345678", denominacion: "PROVEEDOR S.A.C." },
+  datosTraslado: { fecha: "2026-11-28", pesoBrutoTotal: 130, pesoUnidadMedida: "KGM", numeroBultos: 7 },
+  datosTransportista: { numeroPlaca: "ABC123" },
+  puntoPartida: { ubigeo: "150101", direccion: "AV. ARGENTINA 1234 - LIMA" },
+  puntoLlegada: { ubigeo: "040101", direccion: "CALLE MERCADERES 456 - AREQUIPA" },
+  items: [{ codigo: "P001", descripcion: "CAJA", unidadMedida: "NIU", cantidad: 5 }],
 };
 
 afterEach(() => {
@@ -227,6 +243,44 @@ describe("FacturaloClient", () => {
     const anulacion = await new FacturaloClient({ token: TOKEN }).documentos.anular(params);
     expect(JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string)).toEqual({ documento: params });
     expect(anulacion.estado).toBe("ANULADA");
+  });
+
+  it("guias.validar envía la guía envuelta y devuelve la predicción", async () => {
+    const data = {
+      valido: false,
+      prediccion: "RECHAZADA",
+      guia: { tipo: "09", serie: "T001", correlativo: "1" },
+      errores: [{ codigo: "3343", mensaje: "La fecha de traslado es anterior a la emisión", detalle: "x" }],
+      observaciones: [],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { success: true, message: "x", data }));
+    vi.stubGlobal("fetch", fetchMock);
+    const validacion = await new FacturaloClient({ token: TOKEN, baseUrl: BASE }).guias.validar(guiaRemitente);
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${BASE}/guias/validar`);
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ guia: guiaRemitente });
+    expect(validacion.prediccion).toBe("RECHAZADA");
+    expect(validacion.errores[0]!.codigo).toBe("3343");
+  });
+
+  it("guias.validar: 422 lanza FacturaloValidationError y 503 FacturaloApiError sin reintentar", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse(422, { success: false, message: "x", errors: { "guia.proveedor": ["El proveedor es obligatorio."] } }),
+      ),
+    );
+    await expect(new FacturaloClient({ token: TOKEN }).guias.validar(guiaRemitente)).rejects.toBeInstanceOf(
+      FacturaloValidationError,
+    );
+
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(503, { success: false, message: "x", data: { valido: null } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const promise = new FacturaloClient({ token: TOKEN }).guias.validar(guiaRemitente);
+    await expect(promise).rejects.toBeInstanceOf(FacturaloApiError);
+    await promise.catch((err: FacturaloApiError) => expect(err.status).toBe(503));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("arma las URLs públicas de archivos", () => {

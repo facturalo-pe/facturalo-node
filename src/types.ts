@@ -386,7 +386,16 @@ export interface GuiaItemInput {
   codigo: string;
   descripcion: string;
   unidadMedida: UnidadMedida;
+  /** Mayor que 0. */
   cantidad: number;
+}
+
+/** Proveedor o comprador de la guía remitente. RUC de 11 dígitos, DNI de 8. */
+export interface GuiaTerceroInput {
+  /** 0 sin documento · 1 DNI · 4 carné de extranjería · 6 RUC · 7 pasaporte · A cédula diplomática. */
+  tipoDocumento: "0" | "1" | "4" | "6" | "7" | "A";
+  numeroDocumento: string;
+  denominacion: string;
 }
 
 /**
@@ -397,9 +406,21 @@ export interface GuiaInput {
   serie: string;
   correlativo: string;
   fechaEmision: string;
+  /**
+   * Catálogo 20: 01 venta · 02 compra · 03 venta con entrega a terceros · 04 entre establecimientos ·
+   * 07 recojo de bienes transformados · 13 otros · 18 emisor itinerante… Con 02, 04, 07 y 18 el
+   * destinatario (`cliente`) es la propia empresa. 08 (importación) y 09 (exportación) aún no se
+   * emiten por la API: responden 422.
+   */
   motivoTraslado: string;
+  /**
+   * Descripción del motivo (máx. 100). Obligatoria con motivo 13 (Otros) si no hay `observaciones`;
+   * si no viene, se usan las observaciones (SUNAT 3457).
+   */
+  descripcionMotivo?: string;
   /** Catálogo 18: 01 público · 02 privado (solo remitente). */
   tipoTransporte?: string;
+  /** Máx. 250 caracteres. */
   observaciones?: string;
   enviarCorreo?: boolean;
   /** Destinatario en la guía remitente. */
@@ -407,10 +428,23 @@ export interface GuiaInput {
   /** Guía transportista. */
   destinatario?: PartyInput;
   remitente?: Omit<PartyInput, "correo" | "celular">;
+  /**
+   * Guía remitente: el proveedor. Obligatorio con motivo 02 (Compra) y 07 (Recojo de bienes
+   * transformados); solo se acepta en esos motivos. `tipoDocumento`: 0, 1, 4, 6, 7 o A.
+   */
+  proveedor?: GuiaTerceroInput;
+  /**
+   * Guía remitente: el comprador. Obligatorio con motivo 03 (Venta con entrega a terceros), donde
+   * `cliente` es quien recibe; solo se acepta en ese motivo. `tipoDocumento`: 0, 1, 4, 6, 7 o A.
+   */
+  comprador?: GuiaTerceroInput;
   datosTraslado: {
+    /** Igual o posterior a `fechaEmision` (SUNAT 3343). */
     fecha: string;
+    /** Mayor que 0. */
     pesoBrutoTotal: number;
     pesoUnidadMedida: "KGM" | "TNE";
+    /** Entero ≥ 0. */
     numeroBultos: number;
     /**
      * Indicadores del traslado (SUNAT). Completos ("SUNAT_Envio_IndicadorTrasladoTotal"), cortos
@@ -423,21 +457,30 @@ export interface GuiaInput {
     /** Obligatoria con transporte público. */
     fechaEntregaBienes?: string;
   };
-  /** Remitente con transporte público: la empresa de transporte. Transportista (31): su registro MTC. */
+  /**
+   * Remitente con transporte público: la empresa de transporte (no puede tener el RUC de la propia
+   * empresa, SUNAT 2560). Transportista (31): su registro MTC.
+   */
   datosTransportista?: {
     tipoDocumento?: "6";
     numeroDocumento?: string;
     denominacion?: string;
     /** Registro MTC: hasta 20 letras y números, sin guiones (SUNAT 4392). */
     numeroMTC?: string;
-    /** Remitente con transporte privado: placa del vehículo. */
+    /**
+     * Remitente con transporte privado: placa del vehículo. Con el indicador `TrasladoVehiculoM1L`
+     * no se exigen la placa ni `datosChofer`.
+     */
     numeroPlaca?: string;
   };
   /** Guía transportista (31). */
   datosVehiculo?: {
     numeroPlaca: string;
-    /** TUC o certificado de habilitación vehicular: 10 a 15 letras y números. */
-    numeroTUC?: string;
+    /**
+     * Obligatorio: TUC, constancia de inscripción vehicular o certificado de habilitación
+     * vehicular. 10 a 15 letras y números.
+     */
+    numeroTUC: string;
   };
   datosChofer?: Record<string, unknown> | Record<string, unknown>[];
   puntoPartida: PuntoInput;
@@ -493,6 +536,26 @@ export interface EnvioGuia {
   enlaces: { pdf?: string; xml?: string; cdr?: string; consulta?: string } | null;
   hash?: string | null;
   cadenaQr?: string | null;
+}
+
+/** Un hallazgo de las reglas de validación de SUNAT. */
+export interface ReglaSunatHallazgo {
+  /** Código SUNAT (p. ej. "3343"); `null` si la regla no tiene código. */
+  codigo: string | null;
+  mensaje: string;
+  detalle: string;
+}
+
+/**
+ * Respuesta de `guias.validar`: la predicción de SUNAT sin usar el correlativo, guardar ni enviar.
+ * Con `errores` SUNAT la rechazaría; las `observaciones` no impiden que la acepte.
+ */
+export interface ValidacionGuia {
+  valido: boolean;
+  prediccion: "ACEPTADA" | "RECHAZADA";
+  guia: { tipo: "09" | "31"; serie: string | null; correlativo: string | null };
+  errores: ReglaSunatHallazgo[];
+  observaciones: ReglaSunatHallazgo[];
 }
 
 /** Respuesta de `guias.consultar` y `guias.consultarTicket`: la guía completa. */

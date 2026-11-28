@@ -7,6 +7,7 @@ import type {
   GuiaInput,
   ListarGuiasParams,
   Paginacion,
+  ValidacionGuia,
 } from "../types.js";
 
 /** Guías de remisión remitente (serie T...) y transportista (serie V...). */
@@ -28,6 +29,16 @@ export class GuiasResource {
       undefined,
       headers,
     );
+  }
+
+  /**
+   * POST /guias/validar: con el mismo cuerpo que `enviar`, aplica las reglas de la API (422 como
+   * `enviar`), arma el XML y corre las reglas de SUNAT. No usa el correlativo, no guarda ni envía.
+   * Si las reglas de SUNAT no están disponibles lanza `FacturaloApiError` con `status` 503: la guía
+   * se puede enviar igual.
+   */
+  async validar(guia: GuiaInput): Promise<ValidacionGuia> {
+    return this.http.request<ValidacionGuia>("POST", "/guias/validar", { guia });
   }
 
   /** GET /guias/{id}: la guía completa con su estado en SUNAT. */
