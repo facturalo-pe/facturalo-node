@@ -206,8 +206,11 @@ export interface DocumentoInput {
   totalOtrosCargos?: number;
   /** El ISC aún no se emite por la API: envía 0 u omítelo (un valor mayor a 0 responde 422). */
   totalIsc?: number;
-  /** 18 (por defecto) o 10 (régimen MYPE restaurantes y hoteles). */
-  porcentajeIgv?: 10 | 18;
+  /**
+   * 18, o 10.5 para MYPE de restaurantes y hoteles en 2026. Si se omite: la tasa de la empresa o, en
+   * una nota, la del comprobante que modifica. 10 solo para notas de comprobantes emitidos con esa tasa.
+   */
+  porcentajeIgv?: 10 | 10.5 | 18;
 }
 
 export interface EnviarDocumentoOptions {
