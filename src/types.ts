@@ -60,7 +60,7 @@ export interface ClienteInput {
   tipoDocumento: string;
   numeroDocumento?: string;
   denominacion: string;
-  /** Obligatoria con RUC. */
+  /** Opcional, también con RUC. */
   direccion?: string;
   correo?: string;
   celular?: string;
@@ -68,9 +68,11 @@ export interface ClienteInput {
 
 export interface ItemInput {
   unidadMedida: UnidadMedida;
+  /** Hasta 500 caracteres. */
   descripcion: string;
+  /** Mayor a 0, hasta 10 decimales. */
   cantidad: number;
-  /** Precio unitario CON IGV. Facturalo calcula valor unitario, IGV y totales. */
+  /** Precio unitario CON IGV (hasta 10 decimales). Facturalo calcula valor unitario, IGV y totales. */
   precioUnitario: number;
   /**
    * Catálogo 07: 10 gravado · 17 IVAP (arroz pilado, 4%) · 20 exonerado · 30 inafecto · 40 exportación ·
@@ -90,7 +92,9 @@ export interface ItemInput {
 }
 
 export interface CuotaInput {
+  /** YYYY-MM-DD, posterior a `fechaEmision` (si no, 422; SUNAT 3267). */
   fechaPago: string;
+  /** Mayor a 0 (si no, 422; SUNAT 3253). */
   monto: number;
 }
 
@@ -112,7 +116,11 @@ export interface NotaInput {
   documentoQueSeModifica: "FACTURA" | "BOLETA";
   documentoQueSeModificaSerie: string;
   documentoQueSeModificaCorrelativo: string;
-  /** Catálogo 09, solo en notas de crédito (07). */
+  /**
+   * Catálogo 09, solo en notas de crédito (07). Salvo en 03 y 13 (no cambian montos), el total de la
+   * nota no puede superar lo que queda por acreditar del comprobante: total + notas de débito − notas
+   * de crédito previas (si no, 422).
+   */
   tipoDeNotaDeCredito?: string;
   /** Catálogo 10, solo en notas de débito (08). */
   tipoDeNotaDeDebito?: string;
@@ -132,7 +140,8 @@ export interface DetraccionInput {
 /**
  * Retención del IGV (catálogo 53, código 62, 3%). Solo en facturas (01) a un cliente con RUC y nunca
  * junto a detracción o percepción. Base = importe total a pagar; el monto se resta de lo que
- * deben sumar las cuotas al crédito.
+ * deben sumar las cuotas al crédito (importe total − anticipos − detracción − retención −
+ * `pagoInicial`).
  */
 export interface RetencionInput {
   /** Siempre "62" (es el valor por defecto). */
@@ -168,10 +177,18 @@ export interface DocumentoInput {
   cliente: ClienteInput;
   items: ItemInput[];
   /**
-   * Obligatorio con formaPago CREDITO. Con cliente RUC deben sumar el monto neto pendiente: total +
-   * ICBPER + otros cargos − anticipos − detracción − retención (si no, 422).
+   * Obligatorio con formaPago CREDITO. Cada cuota con `monto` > 0 y `fechaPago` posterior a la
+   * emisión. Con cliente RUC (o con `pagoInicial`) deben sumar el monto neto pendiente: importe total
+   * (con ICBPER y otros cargos) − anticipos − detracción − retención − `pagoInicial` (si no, 422).
    */
   cuotas?: CuotaInput[];
+  /**
+   * Lo que el cliente pagó al emitir, sin un comprobante de anticipo previo. Solo en facturas (01) y
+   * boletas (03) con formaPago CREDITO; mayor a 0. Se resta de lo que deben sumar las `cuotas`.
+   * Responde 422 con CONTADO, en notas o si no deja saldo pendiente (si se pagó todo, usa CONTADO).
+   * Ej.: total 1000, `pagoInicial: 200`, `cuotas: [{ monto: 800, fechaPago: "2026-12-31" }]`.
+   */
+  pagoInicial?: number;
   guias?: GuiaRelacionadaInput[];
   anticipos?: AnticipoInput[];
   /** Obligatorio en notas de crédito y débito. */

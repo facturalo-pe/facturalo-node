@@ -200,6 +200,28 @@ describe("FacturaloClient", () => {
     expect(body.documento.totalOtrosCargos).toBe(10);
   });
 
+  it("envía pagoInicial y las cuotas del saldo al crédito tal cual", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, { success: true, message: "ok", data: { estado: "ACEPTADA", documento: { id: "u" } } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const documento: DocumentoInput = {
+      ...factura,
+      fechaEmision: "2026-12-02",
+      formaPago: "CREDITO",
+      cliente: { tipoDocumento: "6", numeroDocumento: "20000000001", denominacion: "EMPRESA S.A.C." },
+      items: [{ unidadMedida: "NIU", descripcion: "LAPTOP", cantidad: 1, precioUnitario: 1000, tipoIgv: "10" }],
+      pagoInicial: 200,
+      cuotas: [{ monto: 800, fechaPago: "2026-12-31" }],
+    };
+    await new FacturaloClient({ token: TOKEN, baseUrl: BASE }).documentos.enviar(documento);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.documento.pagoInicial).toBe(200);
+    expect(body.documento.cuotas).toEqual([{ monto: 800, fechaPago: "2026-12-31" }]);
+    expect(body.documento.cliente.direccion).toBeUndefined();
+  });
+
   it("reintenta las consultas ante 503 pero nunca un envío", async () => {
     const consulta = vi
       .fn()
