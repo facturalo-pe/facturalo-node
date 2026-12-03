@@ -75,7 +75,7 @@ await facturalo.documentos.enviar({ ...documento, percepcion: { tipo: "51" } });
 await facturalo.documentos.enviar({ ...documento, retencion: { tipo: "62", porcentaje: 3 } });
 
 // Otros cargos globales (código 50): no forman parte de la base del IGV y se suman al total.
-await facturalo.documentos.enviar({ ...documento, totalOtrosCargos: 15 });
+await facturalo.documentos.enviar({ ...documento, totalOtrosCargos: 15, otrosCargosDescripcion: "Recargo al consumo 10%" });
 
 // En dólares con bolsas (ICBPER) o percepción, envía el tipo de cambio.
 await facturalo.documentos.enviar({ ...documento, moneda: "USD", tipoCambio: 3.75 });

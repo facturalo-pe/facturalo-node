@@ -221,6 +221,8 @@ export interface DocumentoInput {
    * Solo facturas y boletas.
    */
   totalOtrosCargos?: number;
+  /** Nombre del cargo en el PDF en vez de «OTROS CARGOS» (p. ej. "Recargo al consumo 10%"). Máx. 60. */
+  otrosCargosDescripcion?: string;
   /** El ISC aún no se emite por la API: envía 0 u omítelo (un valor mayor a 0 responde 422). */
   totalIsc?: number;
   /**
