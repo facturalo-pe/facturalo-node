@@ -66,6 +66,32 @@ export interface ClienteInput {
   celular?: string;
 }
 
+/**
+ * Datos del huésped (catálogo 55, 4000–4009) por ítem en la exportación de hospedaje (0202) y de
+ * paquete turístico (0205). En 0202 van todos; en 0205 solo `nombre`, `tipoDocumento`,
+ * `numeroDocumento` y `paisDocumento`. Países en ISO 3166-1 alfa-2 (p. ej. "US"); fechas YYYY-MM-DD.
+ */
+export interface HuespedInput {
+  /** Apellidos y nombres del huésped. */
+  nombre: string;
+  /** Catálogo 06 (p. ej. "7" pasaporte). */
+  tipoDocumento: string;
+  numeroDocumento: string;
+  /** País que emitió el documento. */
+  paisDocumento: string;
+  /** País de residencia; en 0202 no puede ser "PE" (no domiciliado). */
+  paisResidencia?: string;
+  /** Fecha de ingreso al país. */
+  fechaIngresoPais?: string;
+  /** Fecha de ingreso al establecimiento. */
+  fechaIngreso?: string;
+  /** Fecha de salida del establecimiento (no anterior a `fechaIngreso`). */
+  fechaSalida?: string;
+  /** Días de permanencia. */
+  dias?: number;
+  fechaConsumo?: string;
+}
+
 export interface ItemInput {
   unidadMedida: UnidadMedida;
   /** Hasta 500 caracteres. */
@@ -80,7 +106,7 @@ export interface ItemInput {
    */
   tipoIgv: string;
   codigo?: string;
-  /** Obligatorio en exportación (sunatTransaccion 0200). */
+  /** Obligatorio en exportación de bienes (sunatTransaccion 0200). */
   codigoSunat?: string;
   codigoProductoSunat?: string;
   descuento?: number;
@@ -89,6 +115,8 @@ export interface ItemInput {
    * `tipoCambio` en el documento.
    */
   icbper?: boolean;
+  /** Obligatorio en exportación de hospedaje (0202) y paquete turístico (0205). */
+  huesped?: HuespedInput;
 }
 
 export interface CuotaInput {
@@ -163,12 +191,29 @@ export interface PercepcionInput {
 }
 
 export interface DocumentoInput {
-  /** Catálogo 51: 0101 venta interna · 0200 exportación · 1001 detracción... Obligatorio en factura y boleta. */
+  /**
+   * Catálogo 51: 0101 venta interna · 1001 detracción... Obligatorio en factura y boleta.
+   * Exportación (todos los ítems con tipoIgv "40"): 0200 bienes · 0201 servicios prestados en el Perú
+   * · 0202 hospedaje a no domiciliados · 0205 paquete turístico · 0208 servicios prestados en parte
+   * en el extranjero. 0202 y 0205 solo con factura y con `huesped` en cada ítem; 0201 y 0208 con `paisUso`.
+   */
   sunatTransaccion?: string;
+  /**
+   * País donde se usa o aprovecha el servicio exportado (ISO 3166-1 alfa-2, p. ej. "US"; no "PE").
+   * Obligatorio con sunatTransaccion 0201 y 0208; con otra operación responde 422.
+   */
+  paisUso?: string;
   tipoComprobante: TipoComprobante;
-  serie: string;
-  /** Hasta 8 dígitos; las respuestas lo devuelven con ceros a la izquierda. */
-  correlativo: string;
+  /**
+   * Opcional con Numeración API (consola → Desarrolladores → Numeración API): si la omites se usa la
+   * serie configurada para el local y el tipo de comprobante.
+   */
+  serie?: string;
+  /**
+   * Hasta 8 dígitos; las respuestas lo devuelven con ceros a la izquierda. Omítelo para que Facturalo
+   * asigne el siguiente número de una serie de Numeración API; en ese caso `idempotencyKey` es obligatoria.
+   */
+  correlativo?: string;
   /** YYYY-MM-DD */
   fechaEmision: string;
   fechaVencimiento?: string;
@@ -217,19 +262,25 @@ export interface DocumentoInput {
   descuentoGlobal?: number;
   totalAnticipo?: number;
   /**
-   * Otros cargos globales (catálogo 53, código 50): no afectan la base del IGV y se suman al total.
+   * Otros cargos globales (catálogo 53, código 50 o el de `otrosCargosTipo`): no afectan la base del
+   * IGV y se suman al total.
    * Solo facturas y boletas.
    */
   totalOtrosCargos?: number;
   /** Nombre del cargo en el PDF en vez de «OTROS CARGOS» (p. ej. "Recargo al consumo 10%"). Máx. 60. */
   otrosCargosDescripcion?: string;
+  /**
+   * Código del cargo (catálogo 53): "50" otros cargos (por defecto) · "46" recargo al consumo y/o
+   * propinas (sin `otrosCargosDescripcion`, el PDF dice «Recargo al consumo»).
+   */
+  otrosCargosTipo?: "46" | "50";
   /** El ISC aún no se emite por la API: envía 0 u omítelo (un valor mayor a 0 responde 422). */
   totalIsc?: number;
   /**
-   * 18, o 10.5 para MYPE de restaurantes y hoteles en 2026. Si se omite: la tasa de la empresa o, en
+   * 18, o la tasa especial de MYPE de restaurantes y hoteles: 10.5 en 2026 y 15 en 2027. Si se omite: la tasa de la empresa o, en
    * una nota, la del comprobante que modifica. 10 solo para notas de comprobantes emitidos con esa tasa.
    */
-  porcentajeIgv?: 10 | 10.5 | 18;
+  porcentajeIgv?: 10 | 10.5 | 15 | 18;
 }
 
 export interface EnviarDocumentoOptions {

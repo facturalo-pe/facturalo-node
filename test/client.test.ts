@@ -200,6 +200,60 @@ describe("FacturaloClient", () => {
     expect(body.documento.totalOtrosCargos).toBe(10);
   });
 
+  it("envía la exportación de hospedaje (0202) con los datos del huésped tal cual", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, { success: true, message: "ok", data: { estado: "ACEPTADA", documento: { id: "u" } } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const huesped = {
+      nombre: "JOHN SMITH",
+      tipoDocumento: "7",
+      numeroDocumento: "X0000000",
+      paisDocumento: "US",
+      paisResidencia: "US",
+      fechaIngresoPais: "2026-12-01",
+      fechaIngreso: "2026-12-01",
+      fechaSalida: "2026-12-03",
+      dias: 2,
+      fechaConsumo: "2026-12-03",
+    };
+    const documento: DocumentoInput = {
+      ...factura,
+      sunatTransaccion: "0202",
+      moneda: "USD",
+      items: [{ unidadMedida: "ZZ", descripcion: "HOSPEDAJE 2 NOCHES", cantidad: 1, precioUnitario: 150, tipoIgv: "40", huesped }],
+      totalOtrosCargos: 15,
+      otrosCargosTipo: "46",
+      porcentajeIgv: 15,
+    };
+    await new FacturaloClient({ token: TOKEN, baseUrl: BASE }).documentos.enviar(documento);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.documento.sunatTransaccion).toBe("0202");
+    expect(body.documento.items[0].huesped).toEqual(huesped);
+    expect(body.documento.otrosCargosTipo).toBe("46");
+    expect(body.documento.porcentajeIgv).toBe(15);
+  });
+
+  it("envía paisUso en la exportación de servicios (0201) tal cual", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, { success: true, message: "ok", data: { estado: "ACEPTADA", documento: { id: "u" } } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const documento: DocumentoInput = {
+      ...factura,
+      sunatTransaccion: "0201",
+      paisUso: "US",
+      cliente: { tipoDocumento: "0", denominacion: "CLIENTE DEL EXTERIOR INC." },
+      items: [{ unidadMedida: "ZZ", descripcion: "CONSULTORÍA", cantidad: 1, precioUnitario: 500, tipoIgv: "40" }],
+    };
+    await new FacturaloClient({ token: TOKEN, baseUrl: BASE }).documentos.enviar(documento);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.documento.sunatTransaccion).toBe("0201");
+    expect(body.documento.paisUso).toBe("US");
+  });
+
   it("envía pagoInicial y las cuotas del saldo al crédito tal cual", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse(200, { success: true, message: "ok", data: { estado: "ACEPTADA", documento: { id: "u" } } }),
