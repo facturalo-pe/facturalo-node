@@ -1,6 +1,7 @@
 {
   "name": "@facturalo-pe/node",
   "version": "1.8.0",
+  "packageManager": "pnpm@10.30.2",
   "description": "SDK oficial de Facturalo para Node.js: emite facturas, boletas, notas y guías de remisión ante SUNAT, consulta RUC/DNI, idempotencia y verifica webhooks.",
   "license": "MIT",
   "author": "Facturalo <contacto@facturalo.pe> (https://www.facturalo.pe)",
@@ -56,5 +57,10 @@
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }
