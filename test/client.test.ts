@@ -91,6 +91,20 @@ describe("FacturaloClient", () => {
     expect(envio.documento.correlativo).toBe("00000001");
   });
 
+  it("valida un código de producto SUNAT contra el Catálogo N.° 25", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, { success: true, data: { codigo: "43211503", valido: true, descripcion: "Computadores notebook" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const r = await new FacturaloClient({ token: TOKEN, baseUrl: BASE }).consultas.validarCodigoProductoSunat("43211503");
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/catalogos/productos-sunat/43211503`);
+    expect(init.method).toBe("GET");
+    expect(r).toMatchObject({ valido: true, descripcion: "Computadores notebook" });
+  });
+
   it("envía Idempotency-Key al emitir un documento", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse(200, {

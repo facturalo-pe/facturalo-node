@@ -106,8 +106,10 @@ export interface ItemInput {
    */
   tipoIgv: string;
   codigo?: string;
-  /** Obligatorio en exportación de bienes (sunatTransaccion 0200). */
-  codigoSunat?: string;
+  /**
+   * Código de producto SUNAT (8 dígitos del Catálogo N.° 25). Opcional, pero si se envía debe existir en
+   * el catálogo. Obligatorio en exportación de bienes (sunatTransaccion 0200).
+   */
   codigoProductoSunat?: string;
   descuento?: number;
   /**
@@ -150,7 +152,11 @@ export interface NotaInput {
    * de crédito previas (si no, 422).
    */
   tipoDeNotaDeCredito?: string;
-  /** Catálogo 10, solo en notas de débito (08). */
+  /**
+   * Catálogo 10, solo en notas de débito (08): 01 intereses por mora, 02 aumento en el valor, 03 otros
+   * conceptos, 11 exportación, 12 IVAP y, desde el 01/01/2027, 13 penalidades (solo ítems inafectos,
+   * `tipoIgv` 30: SUNAT 3507).
+   */
   tipoDeNotaDeDebito?: string;
   sustento?: string;
 }

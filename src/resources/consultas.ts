@@ -42,15 +42,24 @@ export class ConsultasResource {
   }
 
   /**
-   * GET /catalogos/productos-sunat: código de producto SUNAT (catálogo UNSPSC de 8 dígitos) a partir
-   * de una descripción ("laptop core i5", "servicio de instalación"). Búsqueda semántica sobre el CUBSO.
-   * Úsalo para completar `codigoProductoSunat` de cada ítem.
+   * GET /catalogos/productos-sunat: código de producto SUNAT (8 dígitos del Catálogo N.° 25 de SUNAT) a
+   * partir de una descripción ("laptop core i5", "servicio de instalación"). Solo devuelve códigos que
+   * existen en el catálogo. Úsalo para completar `codigoProductoSunat` de cada ítem.
    */
   async codigoProductoSunat(
     descripcion: string,
     opciones: { tipo?: "bien" | "servicio" | "obra" | "consultoria_obra"; limite?: number } = {},
   ): Promise<Datos> {
     return this.http.request("GET", "/catalogos/productos-sunat", undefined, { q: descripcion, tipo: opciones.tipo, limite: opciones.limite });
+  }
+
+  /**
+   * GET /catalogos/productos-sunat/{codigo}: dice si un código de producto SUNAT existe en el Catálogo
+   * N.° 25 (`{ codigo, valido, descripcion }`). Desde el 01/01/2027 SUNAT rechaza el comprobante con un
+   * código inválido (error 3496); la API responde 422 antes de emitirlo.
+   */
+  async validarCodigoProductoSunat(codigo: string): Promise<Datos> {
+    return this.http.request("GET", `/catalogos/productos-sunat/${encode(codigo)}`);
   }
 
   /** GET /consulta/licencia/{dni} */
