@@ -91,6 +91,31 @@ describe("FacturaloClient", () => {
     expect(envio.documento.correlativo).toBe("00000001");
   });
 
+  it("saldo consulta GET /saldo y devuelve data", async () => {
+    const data = {
+      entorno: "prod",
+      moneda: "PEN",
+      saldo: 12.4,
+      tarifaComprobante: 0.1,
+      tarifaComprobanteConIgv: 0.118,
+      comprobantesConSaldo: 124,
+      plan: null,
+      disponibles: 0,
+      puedeEmitir: false,
+      motivo: { codigo: "SALDO_INSUFICIENTE", mensaje: "No tienes saldo para emitir." },
+      recargarUrl: "https://console.facturalo.pe/plan",
+    };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { success: true, message: "Saldo y uso del plan.", data }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const saldo = await new FacturaloClient({ token: TOKEN, baseUrl: BASE }).saldo();
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/saldo`);
+    expect(init.method).toBe("GET");
+    expect(saldo).toEqual(data);
+  });
+
   it("valida un código de producto SUNAT contra el Catálogo N.° 25", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse(200, { success: true, data: { codigo: "43211503", valido: true, descripcion: "Computadores notebook" } }),

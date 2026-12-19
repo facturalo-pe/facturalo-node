@@ -328,6 +328,18 @@ await facturalo.sire.ventas.resumen("202610");
 await facturalo.sire.compras.comprobantes("202610", { page: 1, perPage: 100 });
 ```
 
+## Saldo y uso del plan
+
+```ts
+const saldo = await facturalo.saldo();
+// { saldo: 12.4, comprobantesConSaldo: 124, disponibles: 212, puedeEmitir: true, plan: { cupoMes: 500, usadosMes: 412, ... }, recargarUrl }
+if (saldo.disponibles !== null && saldo.disponibles < 50) {
+  // avisa para recargar en saldo.recargarUrl antes de recibir un 402
+}
+```
+
+`disponibles` suma lo que queda del cupo del mes y lo que paga el saldo (`null` = sin límite). Si `puedeEmitir` es `false`, `motivo.codigo` es el mismo que respondería la emisión (`SALDO_INSUFICIENTE`, `QUOTA_EXCEEDED`…). Solo lee: el saldo se recarga en la consola.
+
 ## Recibir webhooks
 
 Facturalo firma cada webhook con `HMAC-SHA256(secret, cuerpo)` en el header `X-Facturalo-Firma`. Verifica siempre con el **cuerpo crudo**:

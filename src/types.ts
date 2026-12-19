@@ -765,3 +765,40 @@ export interface WebhookEventoConfig {
 /** Objetos de cuenta: se devuelven tal como los entrega la API. */
 export type Empresa = Record<string, unknown> & { id: string; ruc: string; nombre: string };
 export type Establecimiento = Record<string, unknown> & { id: string; nombre: string };
+
+/** Plan de la empresa dentro de {@link Saldo}. */
+export interface SaldoPlan {
+  codigo: string;
+  nombre: string;
+  /** `active`, `trial`, `past_due`, `pending`, `canceled`… */
+  estado: string;
+  /** Comprobantes del mes; `null` en planes sin cupo (API por consumo). */
+  cupoMes: number | null;
+  usadosMes: number;
+  restantesMes: number | null;
+  /** `false` en el plan Gratis: al acabar el cupo no sigue con el saldo. */
+  usaSaldo: boolean;
+  /** Ciclo del cupo en curso (YYYY-MM-DD, ambos incluidos). */
+  cicloDesde: string;
+  cicloHasta: string;
+}
+
+/** Respuesta de `GET /saldo`. */
+export interface Saldo {
+  entorno: Entorno;
+  moneda: "PEN";
+  /** En soles, sin IGV. */
+  saldo: number;
+  /** Lo que descuenta cada comprobante pagado con saldo, sin IGV. */
+  tarifaComprobante: number;
+  tarifaComprobanteConIgv: number;
+  comprobantesConSaldo: number;
+  plan: SaldoPlan | null;
+  /** Cuántos puede emitir ahora en producción (cupo + saldo). `null` = sin límite. */
+  disponibles: number | null;
+  puedeEmitir: boolean;
+  /** Por qué no puede emitir: mismo `codigo` que respondería la emisión (402). */
+  motivo: { codigo: string; mensaje: string } | null;
+  /** Página de la consola donde se recarga el saldo. */
+  recargarUrl: string;
+}

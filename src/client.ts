@@ -5,7 +5,7 @@ import { DocumentosResource } from "./resources/documentos.js";
 import { GuiasResource } from "./resources/guias.js";
 import { SireResource } from "./resources/sire.js";
 import { WebhooksResource } from "./resources/webhooks.js";
-import type { Entorno } from "./types.js";
+import type { Entorno, Saldo } from "./types.js";
 
 export interface FacturaloClientOptions {
   /** Token de la empresa: `sk_test_...` (demo) o `sk_live_...` (producción). El token decide el entorno. */
@@ -34,6 +34,7 @@ export class FacturaloClient {
   readonly consultas: ConsultasResource;
   readonly webhooks: WebhooksResource;
   readonly sire: SireResource;
+  private readonly http: HttpClient;
 
   constructor(options: FacturaloClientOptions) {
     if (!COMPANY_TOKEN_PREFIXES.some((prefix) => options.token?.startsWith(prefix))) {
@@ -43,12 +44,21 @@ export class FacturaloClient {
       );
     }
     const http = new HttpClient(options);
+    this.http = http;
     this.entorno = options.token.startsWith("sk_live_") ? "prod" : "demo";
     this.documentos = new DocumentosResource(http);
     this.guias = new GuiasResource(http);
     this.consultas = new ConsultasResource(http);
     this.webhooks = new WebhooksResource(http);
     this.sire = new SireResource(http);
+  }
+
+  /**
+   * GET /saldo: saldo de la empresa, cupo usado del mes y cuántos comprobantes puede emitir ahora
+   * en producción (`disponibles`, `puedeEmitir`). Solo lee: la recarga se hace en `recargarUrl`.
+   */
+  saldo(): Promise<Saldo> {
+    return this.http.request<Saldo>("GET", "/saldo");
   }
 }
 
