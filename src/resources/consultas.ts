@@ -55,8 +55,8 @@ export class ConsultasResource {
 
   /**
    * GET /catalogos/productos-sunat/{codigo}: dice si un código de producto SUNAT existe en el Catálogo
-   * N.° 25 (`{ codigo, valido, descripcion }`). Desde el 01/01/2027 SUNAT rechaza el comprobante con un
-   * código inválido (error 3496); la API responde 422 antes de emitirlo.
+   * N.° 25 (`{ codigo, valido, descripcion }`). SUNAT observa un código inválido (3496) y
+   * rechazará el comprobante desde el 01/01/2028; la API responde 422 antes de emitirlo.
    */
   async validarCodigoProductoSunat(codigo: string): Promise<Datos> {
     return this.http.request("GET", `/catalogos/productos-sunat/${encode(codigo)}`);
