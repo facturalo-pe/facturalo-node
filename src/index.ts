@@ -18,4 +18,5 @@ export {
   type FacturaloErrorCode,
 } from "./errors.js";
 export type { LibroSire } from "./resources/sire.js";
+export type { ReporteVentasQuery, ReportesResource } from "./resources/reportes.js";
 export type * from "./types.js";

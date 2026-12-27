@@ -116,6 +116,19 @@ describe("FacturaloClient", () => {
     expect(saldo).toEqual(data);
   });
 
+  it("reportes.ventas consulta GET /reportes/ventas con el periodo", async () => {
+    const data = { periodo: { desde: "2026-12-01", hasta: "2026-12-31", moneda: "PEN" }, porDia: [] };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { success: true, data }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const r = await new FacturaloClient({ token: TOKEN, baseUrl: BASE }).reportes.ventas({ desde: "2026-12-01", hasta: "2026-12-31" });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/reportes/ventas?desde=2026-12-01&hasta=2026-12-31`);
+    expect(init.method).toBe("GET");
+    expect(r).toEqual(data);
+  });
+
   it("valida un código de producto SUNAT contra el Catálogo N.° 25", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse(200, { success: true, data: { codigo: "43211503", valido: true, descripcion: "Computadores notebook" } }),
