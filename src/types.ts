@@ -6,7 +6,7 @@ export type FormaPago = "CONTADO" | "CREDITO";
 export type UnidadMedida = "NIU" | "ZZ" | "BX" | "PK" | "KT" | "GLI";
 /** 01 factura · 03 boleta · 07 nota de crédito · 08 nota de débito */
 export type TipoComprobante = "01" | "03" | "07" | "08";
-export type TipoDocumentoTexto = "FACTURA" | "BOLETA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "DOCUMENTO";
+export type TipoDocumentoTexto = "FACTURA" | "BOLETA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "LIQUIDACION_COMPRA" | "DOCUMENTO";
 
 /** Estado del comprobante en Facturalo / SUNAT. */
 export type EstadoDocumento =
@@ -241,6 +241,16 @@ export interface DocumentoInput {
    */
   pagoInicial?: number;
   guias?: GuiaRelacionadaInput[];
+  /**
+   * `true`: el comprobante cobra un anticipo. En venta interna equivale a `sunatTransaccion` "0104"; en
+   * exportación (0200, 0201, 0202, 0205, 0208) mantiene su código y el anticipo queda disponible para
+   * descontarlo luego en otra factura de exportación. Un anticipo no lleva `anticipos`.
+   */
+  esAnticipo?: boolean;
+  /**
+   * Anticipos que se descuentan. Deben tener el mismo tratamiento de IGV que este comprobante: un
+   * anticipo con IGV no se descuenta en una exportación (SUNAT 3020).
+   */
   anticipos?: AnticipoInput[];
   /** Obligatorio en notas de crédito y débito. */
   nota?: NotaInput;
@@ -666,6 +676,149 @@ export interface ListarGuiasParams {
   fechaFin?: string;
   estado?: string;
   buscar?: string;
+}
+
+// Liquidaciones de compra (tipo 04)
+
+/** Catálogo 51: 0501 compra interna · 0502 anticipo · 0503 compra de oro. */
+export type TipoOperacionLiquidacion = "0501" | "0502" | "0503";
+
+/**
+ * Catálogo 60, condición del domicilio o del lugar de la operación: 01 punto de venta · 02 producción ·
+ * 03 extracción · 04 explotación · 05 ninguno.
+ */
+export type CondicionLugarLiquidacion = "01" | "02" | "03" | "04" | "05";
+
+/** La persona natural sin RUC que vende (productor, acopiador…). */
+export interface VendedorLiquidacionInput {
+  /** 1 DNI · 4 carné de extranjería · 7 pasaporte. Si tiene RUC, debe darte factura o boleta. */
+  tipoDocumento: "1" | "4" | "7";
+  /** Con DNI, 8 dígitos. */
+  numeroDocumento: string;
+  nombre: string;
+  direccion: string;
+  /** Ubigeo INEI de 6 dígitos. */
+  ubigeo: string;
+  /** Default "02" (producción). */
+  condicion?: CondicionLugarLiquidacion;
+}
+
+/** Dónde se hizo la operación. Si falta, el domicilio del vendedor. */
+export interface LugarOperacionLiquidacionInput {
+  direccion: string;
+  /** Ubigeo INEI de 6 dígitos. */
+  ubigeo: string;
+  condicion?: CondicionLugarLiquidacion;
+}
+
+/** Datos del mineral, obligatorios en cada ítem de una compra de oro (0503). */
+export interface OroLiquidacionInput {
+  /** Código único de concesión minera. */
+  codigoConcesion: string;
+  /** % de concentración de oro: hasta 3 enteros y 2 decimales (p. ej. 85.5). */
+  leyMineral: number;
+  /** Naturaleza del mineral, 1 dígito. */
+  naturaleza: string;
+  /** Nombre del derecho minero. */
+  nombreDerecho: string;
+}
+
+export interface ItemLiquidacionInput {
+  descripcion: string;
+  /** Catálogo 03 (UN/ECE rec. 20), p. ej. "KGM" o "NIU". */
+  unidadMedida: string;
+  /** Mayor a 0. */
+  cantidad: number;
+  /** Lo que se paga por unidad, CON IGV si el ítem es gravado. */
+  precioUnitario: number;
+  /** 10 gravado (default) · 20 exonerado · 30 inafecto. */
+  tipoIgv?: "10" | "20" | "30";
+  codigo?: string;
+  /** Código de producto SUNAT (8 dígitos del Catálogo N.° 25). */
+  codigoProductoSunat?: string;
+  /** Obligatorio en cada ítem si `tipoOperacion` es "0503"; no va en las demás. */
+  oro?: OroLiquidacionInput;
+}
+
+/** Liquidación de anticipo (0502) aceptada, del mismo vendedor y moneda, que se descuenta completa. */
+export interface AnticipoLiquidacionInput {
+  /** L + 3 letras o números, p. ej. "L001". */
+  serie: string;
+  correlativo: string;
+}
+
+/** Cuerpo de `liquidaciones.emitir` (va en `documento`). */
+export interface LiquidacionInput {
+  /** Default "0501" (compra interna). */
+  tipoOperacion?: TipoOperacionLiquidacion;
+  /** L + 3 letras o números. Si falta, la serie predeterminada del establecimiento o L001. */
+  serie?: string;
+  /** Si falta, Facturalo asigna el siguiente de la serie. */
+  correlativo?: string;
+  /** YYYY-MM-DD. Default hoy; no puede ser futura. */
+  fechaEmision?: string;
+  moneda?: Moneda;
+  /** % de retención del impuesto a la renta: 1.5 (default) o 5. */
+  retencionRenta?: 1.5 | 5;
+  observaciones?: string;
+  vendedor: VendedorLiquidacionInput;
+  lugarOperacion?: LugarOperacionLiquidacionInput;
+  /** Hasta 10. No van en una liquidación de anticipo (0502). */
+  anticipos?: AnticipoLiquidacionInput[];
+  items: ItemLiquidacionInput[];
+}
+
+export interface EmitirLiquidacionOptions {
+  /** UUID del establecimiento que emite. Default: el principal. */
+  establecimiento?: string;
+  /**
+   * Clave de idempotencia (header `Idempotency-Key`). Misma clave + mismo cuerpo = misma respuesta
+   * durante 24 h. Recomendada, sobre todo si no envías `correlativo`.
+   */
+  idempotencyKey?: string;
+}
+
+/** Importes de la liquidación: lo retenido y lo que se paga al vendedor. */
+export interface TotalesLiquidacion {
+  tipoOperacion: TipoOperacionLiquidacion;
+  valorVenta: number;
+  igv: number;
+  importeTotal: number;
+  /** IGV que retiene el comprador. */
+  retencionIgv: number;
+  /** Renta que retiene el comprador: valor de venta × tasa / 100. */
+  retencionRenta: number;
+  tasaRetencionRenta: 1.5 | 5;
+  /** Neto de las liquidaciones de anticipo descontadas. */
+  anticipos: number;
+  /** importeTotal − IGV − renta − anticipos. */
+  netoAPagar: number;
+}
+
+/** Respuesta de `liquidaciones.emitir`: la de `documentos.enviar` más `liquidacion`. */
+export interface EnvioLiquidacion extends EnvioDocumento {
+  /** Solo si la liquidación quedó registrada. */
+  liquidacion?: TotalesLiquidacion;
+}
+
+/** Una liquidación de anticipo (0502) con saldo por descontar. */
+export interface AnticipoLiquidacionDisponible {
+  id: string;
+  serie: string;
+  correlativo: string;
+  fechaEmision: string;
+  total: number;
+  /** Lo que ya se le pagó al vendedor con ese anticipo: es lo que se descuenta. */
+  neto: number;
+  usado: number;
+  saldo: number;
+}
+
+export interface AnticiposLiquidacionParams {
+  /** Número de documento del vendedor. */
+  vendedor: string;
+  /** Default "PEN". */
+  moneda?: Moneda;
 }
 
 // Eventos y webhooks

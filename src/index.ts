@@ -19,4 +19,5 @@ export {
 } from "./errors.js";
 export type { LibroSire } from "./resources/sire.js";
 export type { ReporteVentasQuery, ReportesResource } from "./resources/reportes.js";
+export type { LiquidacionesResource } from "./resources/liquidaciones.js";
 export type * from "./types.js";

@@ -9,7 +9,7 @@ import {
   FacturaloPermissionError,
   FacturaloValidationError,
 } from "../src/errors.js";
-import type { DocumentoInput, GuiaInput } from "../src/types.js";
+import type { DocumentoInput, GuiaInput, LiquidacionInput } from "../src/types.js";
 
 const TOKEN = "sk_test_abc123";
 const BASE = "https://example.test/api/v3";
@@ -43,6 +43,23 @@ const guiaRemitente: GuiaInput = {
   puntoPartida: { ubigeo: "150101", direccion: "AV. ARGENTINA 1234 - LIMA" },
   puntoLlegada: { ubigeo: "040101", direccion: "CALLE MERCADERES 456 - AREQUIPA" },
   items: [{ codigo: "P001", descripcion: "CAJA", unidadMedida: "NIU", cantidad: 5 }],
+};
+
+const liquidacion: LiquidacionInput = {
+  serie: "L001",
+  correlativo: "15",
+  fechaEmision: "2026-12-29",
+  moneda: "PEN",
+  retencionRenta: 1.5,
+  vendedor: {
+    tipoDocumento: "1",
+    numeroDocumento: "45678912",
+    nombre: "JUAN PEREZ QUISPE",
+    direccion: "CASERIO EL PORVENIR S/N",
+    ubigeo: "130101",
+    condicion: "02",
+  },
+  items: [{ descripcion: "MAIZ AMARILLO DURO", unidadMedida: "KGM", cantidad: 500, precioUnitario: 1.416, tipoIgv: "10" }],
 };
 
 afterEach(() => {
@@ -409,6 +426,69 @@ describe("FacturaloClient", () => {
     await expect(promise).rejects.toBeInstanceOf(FacturaloApiError);
     await promise.catch((err: FacturaloApiError) => expect(err.status).toBe(503));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("liquidaciones.emitir envía la liquidación envuelta con establecimiento e Idempotency-Key", async () => {
+    const data = {
+      estado: "ACEPTADA",
+      entorno: "demo",
+      documento: { id: "uuid-l", estado: "ACEPTADA", serie: "L001", correlativo: "00000015", tipo: "LIQUIDACION_COMPRA" },
+      sunat: { estado: "ACEPTADA", codigo: "0", mensaje: "ok", notas: [] },
+      enlaces: { pdf: "https://x/uuid-l.pdf" },
+      liquidacion: {
+        tipoOperacion: "0501",
+        valorVenta: 600,
+        igv: 108,
+        importeTotal: 708,
+        retencionIgv: 108,
+        retencionRenta: 9,
+        tasaRetencionRenta: 1.5,
+        anticipos: 0,
+        netoAPagar: 591,
+      },
+    };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { success: true, message: "ok", data }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new FacturaloClient({ token: TOKEN, baseUrl: BASE });
+    const envio = await client.liquidaciones.emitir(liquidacion, { establecimiento: "est-1", idempotencyKey: "compra-77" });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/documentos/liquidaciones`);
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("compra-77");
+    expect(JSON.parse(init.body as string)).toEqual({ establecimiento: "est-1", documento: liquidacion });
+    expect(envio.documento.tipo).toBe("LIQUIDACION_COMPRA");
+    expect(envio.liquidacion?.netoAPagar).toBe(591);
+  });
+
+  it("liquidaciones.emitir sin opciones no manda establecimiento ni webhook, y un 409 lanza sin reintentar", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(409, { success: false, message: "Ya emitiste la liquidación L001-00000015.", data: { documento: { id: "uuid-l" } } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const promise = new FacturaloClient({ token: TOKEN, baseUrl: BASE }).liquidaciones.emitir(liquidacion);
+    await expect(promise).rejects.toBeInstanceOf(FacturaloApiError);
+    await promise.catch((err: FacturaloApiError) => expect(err.status).toBe(409));
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ documento: liquidacion });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("liquidaciones.anticipos consulta GET /documentos/anticipos con tipo 04 y devuelve la lista", async () => {
+    const anticipos = [
+      { id: "a1", serie: "L001", correlativo: "10", fechaEmision: "2026-12-20", total: 200, neto: 197, usado: 0, saldo: 200 },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { success: true, message: "ok", data: { anticipos } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const r = await new FacturaloClient({ token: TOKEN, baseUrl: BASE }).liquidaciones.anticipos({ vendedor: "45678912" });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/documentos/anticipos?tipo=04&cliente=45678912&moneda=PEN`);
+    expect(init.method).toBe("GET");
+    expect(r).toEqual(anticipos);
   });
 
   it("arma las URLs públicas de archivos", () => {

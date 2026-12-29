@@ -3,6 +3,7 @@ import { ConsultasResource } from "./resources/consultas.js";
 import { EmpresasResource, EstablecimientosResource } from "./resources/cuenta.js";
 import { DocumentosResource } from "./resources/documentos.js";
 import { GuiasResource } from "./resources/guias.js";
+import { LiquidacionesResource } from "./resources/liquidaciones.js";
 import { ReportesResource } from "./resources/reportes.js";
 import { SireResource } from "./resources/sire.js";
 import { WebhooksResource } from "./resources/webhooks.js";
@@ -20,7 +21,7 @@ export interface FacturaloClientOptions {
 const COMPANY_TOKEN_PREFIXES = ["sk_test_", "sk_live_"];
 
 /**
- * Cliente con el token de una empresa. Emite y consulta comprobantes y guías, consulta RUC/DNI,
+ * Cliente con el token de una empresa. Emite y consulta comprobantes, guías y liquidaciones de compra, consulta RUC/DNI,
  * revisa los webhooks enviados, trabaja el SIRE y saca reportes de ventas.
  *
  * ```ts
@@ -32,6 +33,7 @@ export class FacturaloClient {
   readonly entorno: Entorno;
   readonly documentos: DocumentosResource;
   readonly guias: GuiasResource;
+  readonly liquidaciones: LiquidacionesResource;
   readonly consultas: ConsultasResource;
   readonly webhooks: WebhooksResource;
   readonly sire: SireResource;
@@ -50,6 +52,7 @@ export class FacturaloClient {
     this.entorno = options.token.startsWith("sk_live_") ? "prod" : "demo";
     this.documentos = new DocumentosResource(http);
     this.guias = new GuiasResource(http);
+    this.liquidaciones = new LiquidacionesResource(http);
     this.consultas = new ConsultasResource(http);
     this.webhooks = new WebhooksResource(http);
     this.sire = new SireResource(http);

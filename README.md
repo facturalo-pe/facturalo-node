@@ -1,6 +1,6 @@
 # @facturalo-pe/node
 
-SDK oficial de [Facturalo](https://www.facturalo.pe) para Node.js. Emite facturas, boletas, notas de crédito y débito y guías de remisión ante SUNAT, consulta RUC y DNI, trabaja el SIRE y verifica los webhooks.
+SDK oficial de [Facturalo](https://www.facturalo.pe) para Node.js. Emite facturas, boletas, notas de crédito y débito, guías de remisión y liquidaciones de compra ante SUNAT, consulta RUC y DNI, trabaja el SIRE y verifica los webhooks.
 
 Documentación completa de la API: [docs.facturalo.pe](https://docs.facturalo.pe).
 
@@ -261,6 +261,34 @@ if (validacion.prediccion === "RECHAZADA") {
 
 Si las reglas de SUNAT no están disponibles lanza `FacturaloApiError` con `status` 503: la guía se puede enviar igual.
 
+## Liquidación de compra (04)
+
+La emite tu empresa cuando le compra a una persona sin RUC (productores, acopiadores): retienes el IGV y la renta (1.5 % o 5 %) y le pagas el neto. `precioUnitario` es lo que pagas por unidad, con IGV si el ítem es gravado.
+
+```ts
+const envio = await facturalo.liquidaciones.emitir(
+  {
+    serie: "L001", // opcional: sin serie, la del local o L001; sin correlativo, el siguiente
+    retencionRenta: 1.5,
+    vendedor: {
+      tipoDocumento: "1",
+      numeroDocumento: "45678912",
+      nombre: "JUAN PEREZ QUISPE",
+      direccion: "CASERIO EL PORVENIR S/N",
+      ubigeo: "130101",
+      condicion: "02", // producción
+    },
+    items: [{ descripcion: "MAIZ AMARILLO DURO", unidadMedida: "KGM", cantidad: 500, precioUnitario: 1.416, tipoIgv: "10" }],
+  },
+  { idempotencyKey: "compra-1042" },
+);
+console.log(envio.documento.serie, envio.documento.correlativo, envio.liquidacion?.netoAPagar); // L001 00000015 591
+```
+
+- `tipoOperacion`: `"0501"` compra interna (default), `"0502"` anticipo o `"0503"` compra de oro. En una compra de oro cada ítem lleva `oro` (`codigoConcesion`, `leyMineral`, `naturaleza`, `nombreDerecho`).
+- Para descontar anticipos, pasa en `anticipos` las liquidaciones 0502 aceptadas del mismo vendedor y moneda; se descuentan completas. `facturalo.liquidaciones.anticipos({ vendedor: "45678912" })` lista las que tienen saldo.
+- Se consulta, lista (`tipo: "04"`) y descarga con `facturalo.documentos`. No se anula ni se reenvía: si SUNAT la rechaza, emite otra con otro número. Una serie-número repetida lanza `FacturaloApiError` con `status` 409.
+
 ## Numeración automática
 
 Configura en la consola, en **Desarrolladores → Numeración API**, la serie de cada comprobante por local (p. ej. `B002` para boletas) y, si vienes de otro sistema, desde qué número continuar. Esas series quedan solo para la API.
@@ -308,6 +336,10 @@ await facturalo.guias.validar(guia);
 await facturalo.guias.consultar(id);
 await facturalo.guias.consultarTicket(ticket);
 await facturalo.guias.listar({ pagina: 1 });
+
+// Liquidaciones de compra (serie L..., tipo 04)
+await facturalo.liquidaciones.emitir(liquidacion, { establecimiento, idempotencyKey });
+await facturalo.liquidaciones.anticipos({ vendedor: "45678912", moneda: "PEN" }); // anticipos 0502 con saldo
 
 // Consultas
 await facturalo.consultas.ruc("20601476551");
