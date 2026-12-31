@@ -159,6 +159,18 @@ export interface NotaInput {
    */
   tipoDeNotaDeDebito?: string;
   sustento?: string;
+  /**
+   * Solo si el comprobante que se modifica (de tu mismo RUC) se emitió en otro sistema y no está en
+   * Facturalo. En Live la API lo verifica en SUNAT con serie, número, fecha y total antes de emitir la
+   * nota (si SUNAT no lo registra, 422); en demo no se consulta. El total es también el tope de las notas
+   * de crédito. Sin este campo, el comprobante debe estar en Facturalo.
+   */
+  comprobanteExterno?: {
+    /** AAAA-MM-DD, la del comprobante. */
+    fechaEmision: string;
+    /** Total con IGV, tal como figura en el comprobante. */
+    total: number;
+  };
 }
 
 export interface DetraccionInput {
