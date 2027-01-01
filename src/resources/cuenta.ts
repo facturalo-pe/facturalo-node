@@ -5,6 +5,7 @@ import type {
   Entorno,
   Establecimiento,
   EstablecimientoInput,
+  SaldoCompartidoInfo,
   WebhookEventoConfig,
 } from "../types.js";
 
@@ -74,6 +75,26 @@ export class EmpresasResource {
       { entorno },
     );
     return data.empresa;
+  }
+
+  /**
+   * GET /empresas/{id}/saldo-compartido: si la empresa paga por otras, cuáles y su consumo del mes;
+   * si usa el saldo de otra, cuál, su tope y su uso del mes.
+   */
+  async saldoCompartido(id: string): Promise<SaldoCompartidoInfo> {
+    return this.http.request("GET", `/empresas/${encode(id)}/saldo-compartido`);
+  }
+
+  /**
+   * PUT /empresas/{id}/saldo-compartido: la empresa emite con el saldo de `saldoDe` (otra empresa de
+   * tu cuenta), con un tope opcional al mes; `suspendida: true` la frena sin quitarla.
+   * `saldoDe: null` la desvincula. Con la misma pagadora, lo que no envíes se mantiene.
+   */
+  async guardarSaldoCompartido(
+    id: string,
+    input: { saldoDe: string | null; topeComprobantesMes?: number | null; suspendida?: boolean },
+  ): Promise<SaldoCompartidoInfo> {
+    return this.http.request("PUT", `/empresas/${encode(id)}/saldo-compartido`, input);
   }
 
   /** GET /empresas/{id}/certificado: titular y vigencia del certificado digital cargado. */

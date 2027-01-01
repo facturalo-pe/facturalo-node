@@ -414,6 +414,15 @@ await cuenta.empresas.actualizarWebhook(empresa.id, { demo: "https://mi-sistema.
 await cuenta.establecimientos.crear(empresa.id, { nombre, direccion, departamento, provincia, distrito, codigoPostal });
 ```
 
+Saldo compartido: si registras a tus clientes, una empresa tuya puede pagar sus comprobantes con su saldo (S/ 0.10 + IGV c/u) y ellas no necesitan plan propio. Envía `saldoDe` al crearlas, o vincúlalas después:
+
+```ts
+const cliente = await cuenta.empresas.crear({ ruc, nombre, direccion, departamento, provincia, distrito, codigoPostal, sunat: { solUsuario, solClave }, uso: "api", saldoDe: miEmpresaId, topeComprobantesMes: 500 });
+await cuenta.empresas.guardarSaldoCompartido(otraEmpresaId, { saldoDe: miEmpresaId, topeComprobantesMes: null });
+await cuenta.empresas.guardarSaldoCompartido(cliente.id, { saldoDe: miEmpresaId, suspendida: true }); // la frena sin quitarla
+const { saldo, empresas } = await cuenta.empresas.saldoCompartido(miEmpresaId); // consumo del mes por RUC
+```
+
 ## Errores
 
 | Excepción | Cuándo |

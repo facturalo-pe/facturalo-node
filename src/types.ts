@@ -908,6 +908,42 @@ export interface EmpresaInput {
   logo?: string;
   logoTicket?: string;
   produccion?: boolean;
+  /** `negocio` (nace con el plan Gratis) o `api` (sin plan). */
+  uso?: "negocio" | "api";
+  /** Saldo compartido: id de otra empresa de tu cuenta que paga los comprobantes de esta. */
+  saldoDe?: string;
+  /** Con `saldoDe`: máximo de comprobantes al mes que paga esa empresa por esta. */
+  topeComprobantesMes?: number;
+}
+
+/** Saldo compartido de una empresa: quién paga, tope y uso del mes. */
+export interface SaldoCompartidoDe {
+  empresa: { id: string; ruc: string; nombre: string } | null;
+  topeComprobantesMes: number | null;
+  usadosMes: number;
+  /** El dueño la suspendió: no emite en producción con el saldo compartido. */
+  suspendida: boolean;
+}
+
+/** Respuesta de `GET/PUT /empresas/{id}/saldo-compartido`. */
+export interface SaldoCompartidoInfo {
+  empresa: { id: string; ruc: string; nombre: string };
+  /** Saldo con el que emite la empresa (el de la pagadora si está vinculada), sin IGV. */
+  saldo: number;
+  /** Empresa cuyo saldo usa esta; `null` si usa el suyo. */
+  saldoDe: SaldoCompartidoDe | null;
+  /** Empresas que usan el saldo de esta, con su consumo del mes (hora de Lima). */
+  empresas: Array<{
+    id: string;
+    ruc: string;
+    nombre: string;
+    produccion: boolean;
+    topeComprobantesMes: number | null;
+    suspendida: boolean;
+    usadosMes: number;
+    /** Soles sin IGV. */
+    consumoMes: number;
+  }>;
 }
 
 export interface EstablecimientoInput {
@@ -959,6 +995,13 @@ export interface Saldo {
   tarifaComprobanteConIgv: number;
   comprobantesConSaldo: number;
   plan: SaldoPlan | null;
+  /** La empresa usa el saldo de otra de la cuenta (entonces `plan` es `null`). */
+  saldoCompartido?: {
+    empresa: { id: string; ruc: string; razonSocial: string } | null;
+    topeComprobantesMes: number | null;
+    usadosMes: number;
+    suspendida: boolean;
+  } | null;
   /** Cuántos puede emitir ahora en producción (cupo + saldo). `null` = sin límite. */
   disponibles: number | null;
   puedeEmitir: boolean;
